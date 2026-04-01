@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Твій особливий котик</title>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: white;
+            font-family: 'Patrick Hand', cursive;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        .main-container {
+            position: relative;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+
+        /* ЗНАЧНО ЗБІЛЬШЕНА ХМАРИНКА */
+        #cloud-wrapper {
+            display: none; 
+            position: relative;
+            z-index: 10;
+        }
+
+        .speech-cloud-image {
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            width: 550px; 
+            height: 300px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+
+        #message-text {
+            font-size: 2rem;
+            color: #333;
+            max-width: 80%;
+            text-align: center;
+            line-height: 1.1;
+        }
+
+        .cat-container {
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            user-select: none;
+            z-index: 5;
+        }
+
+        .cat-container:active {
+            transform: scale(0.94);
+        }
+
+        /* ОДИН ОБ'ЄКТ ДЛЯ КОТА */
+        #cat-sprite {
+            width: 320px;
+            height: 320px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            transition: background-image 0.5s ease-in-out;
+        }
+
+        #meow-text {
+            position: absolute;
+            font-size: 2.2rem;
+            color: #cc99ff;
+            font-weight: bold;
+            display: none;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        @keyframes meow-move {
+            0% { opacity: 0; transform: translateY(0); }
+            20% { opacity: 1; transform: translateY(-30px); }
+            100% { opacity: 0; transform: translateY(-70px); }
+        }
+
+        /* ВЕЛИКА МИСКА ТА АНІМАЦІЯ */
+        #bowl-zone {
+            display: none; 
+            position: relative;
+            margin-top: 10px;
+            cursor: pointer;
+            width: 220px;
+            height: 120px;
+            z-index: 8;
+        }
+
+        .food-bowl-image {
+            width: 100%;
+            height: 100%;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+
+        /* ЕФЕКТ ПУХ ЯКИЙ КЕРУЄТЬСЯ JS */
+        #poof-effect {
+            display: none;
+            position: absolute;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            width: 450px;
+            height: 450px;
+            z-index: 20;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <div id="cloud-wrapper">
+            <div class="speech-cloud-image" id="cloud-img-box">
+                <div id="message-text">Привіт!</div>
+            </div>
+        </div>
+
+        <div class="cat-container" id="cat-clickzone" onclick="catClicked()">
+            <div id="meow-text">Мяу</div>
+            <div id="cat-sprite"></div>
+        </div>
+
+        <div id="bowl-zone" onclick="bowlClicked()">
+            <div class="food-bowl-image" id="bowl-image"></div>
+        </div>
+
+        <div id="poof-effect"></div>
+    </div>
+
+    <script>
+        const CONFIG = {
+            cloud: "photo_5364174137506599490_y.jpg",
+            catNormal: "photo_5364174137506599479_w.jpg",
+            catFull: "photo_5364174137506599486_y.jpg",
+            bowlFull: "photo_5364174137506599492_y (1).jpg",
+            bowlHalf: "photo_5364174137506599493_y.jpg",
+            bowlEmpty: "photo_5364174137506599491_y.jpg",
+            poof: "photo_5364174137506599495_y.jpg"
+        };
+
+        const catSprite = document.getElementById('cat-sprite');
+        const cloudImgBox = document.getElementById('cloud-img-box');
+        const poofEffect = document.getElementById('poof-effect');
+        const bowlZone = document.getElementById('bowl-zone');
+        const bowlImage = document.getElementById('bowl-image');
+        const cloudWrapper = document.getElementById('cloud-wrapper');
+        const messageText = document.getElementById('message-text');
+
+        // Ініціалізація
+        catSprite.style.backgroundImage = "url('" + CONFIG.catNormal + "')";
+        cloudImgBox.style.backgroundImage = "url('" + CONFIG.cloud + "')";
+        poofEffect.style.backgroundImage = "url('" + CONFIG.poof + "')";
+
+        const phrases = [
+            "Привіт! Я твій затишний котик",
+            "Ти молодець, відпочинь трохи",
+            "Мур-р-р... Я поруч",
+            "Ти все зможеш, я вірю в тебе!",
+            "Хочу їстоньки", 
+            "Дякую! Тепер я дуже ситий",
+            "Обіймаю тебе дуже сильно",
+            "Все буде добре!"
+        ];
+
+        let currentPhraseIndex = -1;
+        let catIsFull = false;
+        let bowlClicks = 0;
+
+        function catClicked() {
+            startMeow();
+            
+            if (catIsFull) {
+                currentPhraseIndex++;
+                if (currentPhraseIndex >= phrases.length) currentPhraseIndex = 0;
+                // Пропускаємо прохання їжі якщо кіт ситий
+                if (phrases[currentPhraseIndex] === "Хочу їстоньки") currentPhraseIndex++;
+                showCloudMessage(phrases[currentPhraseIndex]);
+                return;
+            }
+
+            currentPhraseIndex++;
+            if (currentPhraseIndex >= phrases.length) currentPhraseIndex = 0;
+            
+            let message = phrases[currentPhraseIndex];
+            showCloudMessage(message);
+
+            if (message === "Хочу їстоньки") {
+                startFoodEvent();
+            }
+        }
+
+        function showCloudMessage(text) {
+            cloudWrapper.style.display = 'block';
+            messageText.innerText = text;
+        }
+
+        function startMeow() {
+            const meow = document.getElementById('meow-text');
+            const side = Math.random() < 0.5 ? 'left' : 'right';
+            meow.style.left = side === 'left' ? '-100px' : '240px';
+            meow.style.display = 'block';
+            meow.style.animation = 'none';
+            void meow.offsetWidth;
+            meow.style.animation = 'meow-move 1.2s forwards';
+            setTimeout(() => { meow.style.display = 'none'; }, 1200);
+        }
+
+        function startFoodEvent() {
+            document.getElementById('cat-clickzone').style.pointerEvents = 'none';
+            bowlZone.style.display = 'block';
+            bowlClicks = 0;
+            updateBowlVisuals();
+        }
+
+        function bowlClicked() {
+            bowlClicks++;
+            updateBowlVisuals();
+
+            if (bowlClicks >= 3) {
+                finishFeeding();
+            }
+        }
+
+        function updateBowlVisuals() {
+            if (bowlClicks === 0) bowlImage.style.backgroundImage = "url('" + CONFIG.bowlFull + "')";
+            else if (bowlClicks === 1) bowlImage.style.backgroundImage = "url('" + CONFIG.bowlHalf + "')";
+            else if (bowlClicks >= 2) bowlImage.style.backgroundImage = "url('" + CONFIG.bowlEmpty + "')";
+        }
+
+        function finishFeeding() {
+            // Показуємо пух
+            poofEffect.style.display = 'block';
+            poofEffect.style.opacity = '1';
+
+            setTimeout(() => {
+                // ПОВНЕ ВИДАЛЕННЯ МИСКИ
+                bowlZone.style.display = 'none';
+                
+                // ЗМІНА СПРАЙТА КОТА
+                catSprite.style.backgroundImage = "url('" + CONFIG.catFull + "')";
+                catIsFull = true;
+                
+                // Плавне зникнення пуху та повернення кліків
+                setTimeout(() => {
+                    poofEffect.style.display = 'none';
+                    document.getElementById('cat-clickzone').style.pointerEvents = 'auto';
+                    currentPhraseIndex++;
+                    showCloudMessage(phrases[currentPhraseIndex]);
+                }, 500);
+
+            }, 500);
+        }
+    </script>
+</body>
+</html>
